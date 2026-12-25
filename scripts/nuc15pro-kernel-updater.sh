@@ -5,10 +5,12 @@ OWNER_REPO="${OWNER_REPO:-AmirulAndalib/asus-nuc15pro-cachyos-server-edge-kernel
 
 STATE_DIR="/var/lib/nuc15pro-kernel-updater"
 LOG_DIR="/var/log/nuc15pro-kernel-updater"
-WORK_DIR="/tmp/nuc15pro-kernel-install"
+# Not in /tmp: other users could put their own files there before root uses them.
+WORK_DIR="$STATE_DIR/work"
 LOCK_FILE="/run/nuc15pro-kernel-updater.lock"
 
 mkdir -p "$STATE_DIR" "$LOG_DIR" "$WORK_DIR"
+chmod 700 "$WORK_DIR"
 
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then

@@ -53,6 +53,7 @@ jobs:
       - name: Pre-flight - skip if kernel version already released
         id: preflight
         env:
+          FORCE_BUILD: ${{ github.event.inputs.force }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -95,7 +96,6 @@ jobs:
             --json tagName \
             --jq '.[].tagName' 2>/dev/null || true)"
 
-          FORCE_BUILD="${{ github.event.inputs.force }}"
           if [ "$FORCE_BUILD" = "true" ]; then
             echo "FORCE: skipping version check, building regardless"
             echo "skip=false" >> "$GITHUB_OUTPUT"
