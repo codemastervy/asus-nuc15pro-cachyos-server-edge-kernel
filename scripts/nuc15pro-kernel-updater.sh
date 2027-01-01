@@ -5,10 +5,12 @@ OWNER_REPO="${OWNER_REPO:-AmirulAndalib/asus-nuc15pro-cachyos-server-edge-kernel
 
 STATE_DIR="/var/lib/nuc15pro-kernel-updater"
 LOG_DIR="/var/log/nuc15pro-kernel-updater"
-WORK_DIR="/tmp/nuc15pro-kernel-install"
+# Not in /tmp: other users could put their own files there before root uses them.
+WORK_DIR="$STATE_DIR/work"
 LOCK_FILE="/run/nuc15pro-kernel-updater.lock"
 
 mkdir -p "$STATE_DIR" "$LOG_DIR" "$WORK_DIR"
+chmod 700 "$WORK_DIR"
 
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
@@ -20,6 +22,9 @@ LOG="$LOG_DIR/install-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
 
 msg() { echo ":: $*"; }
+
+# With pipefail, "dpkg -l | grep -q" can fail although it matched (grep leaves early and dpkg's
+# output has nowhere to go), so the checks below let grep read everything.
 
 # Keep newest installed cachyos-nuc15pro kernel + currently running kernel.
 # Purge all other cachyos-nuc15pro image and header packages.
@@ -62,7 +67,7 @@ purge_old_custom_kernels() {
     fi
     PKGS_TO_PURGE+=("$pkg")
     HDR="${pkg/linux-image-/linux-headers-}"
-    if dpkg -l "$HDR" 2>/dev/null | grep -q '^ii'; then
+    if dpkg -l "$HDR" 2>/dev/null | grep '^ii' >/dev/null; then
       PKGS_TO_PURGE+=("$HDR")
     fi
   done
@@ -113,7 +118,7 @@ if [ -f "$LAST_TAG_FILE" ] && [ "$(cat "$LAST_TAG_FILE")" = "$TAG" ]; then
   if echo "$CURRENT_KERNEL" | grep -q 'cachyos.*nuc15pro'; then
     echo "already running custom kernel, re-applying tuning and checking SCX"
     NEED_REBOOT_ONLY=2
-  elif dpkg -l | grep -qE '^ii[[:space:]]+linux-image-.*cachyos.*nuc15pro'; then
+  elif dpkg -l | grep -E '^ii[[:space:]]+linux-image-.*cachyos.*nuc15pro' >/dev/null; then
     echo "custom kernel installed but not running, will set GRUB default and reboot"
     NEED_REBOOT_ONLY=1
   fi
@@ -122,7 +127,7 @@ fi
 # Verify the specific kernel version from this tag is actually present.
 # The state file can lie if the package was never installed or was purged.
 if [ "$NEED_REBOOT_ONLY" -ne 0 ]; then
-  if ! dpkg -l 2>/dev/null | grep -qE "^ii[[:space:]]+linux-image-${TAG_KVER}" && \
+  if ! dpkg -l 2>/dev/null | grep -E "^ii[[:space:]]+linux-image-${TAG_KVER}" >/dev/null && \
      ! ls /boot/vmlinuz-"${TAG_KVER}"* 2>/dev/null | grep -q .; then
     echo "warn: state file says $TAG installed but kernel ${TAG_KVER} not found in dpkg/boot, reinstalling"
     NEED_REBOOT_ONLY=0

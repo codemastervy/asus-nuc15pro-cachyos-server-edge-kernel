@@ -1,0 +1,19 @@
+name: Test the updater
+
+on:
+  pull_request:
+    paths: ["scripts/**", "tests/**", ".github/workflows/test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
+      - name: Script syntax
+        run: for f in scripts/*.sh tests/*.sh; do bash -n "$f"; done
+      - name: Download and checksum steps
+        run: bash tests/test_updater.sh
